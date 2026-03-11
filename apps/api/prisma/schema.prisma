@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "mysql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum GoalType {
+  FAT_LOSS
+  MUSCLE_GAIN
+  MAINTENANCE
+}
+
+enum SubscriptionStatus {
+  FREE
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum ReminderType {
+  MEDICINE
+  WATER
+  SKINCARE
+  WORKOUT
+}
+
+enum SettingCategory {
+  GENERAL
+  AUTH
+  AI
+  PAYMENTS
+  BRANDING
+  NOTIFICATIONS
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum MotivationStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model User {
+  id                 String               @id @default(cuid())
+  firebaseUid        String?              @unique
+  email              String               @unique
+  name               String
+  passwordHash       String?
+  age                Int?
+  gender             String?
+  heightCm           Float?
+  weightKg           Float?
+  activityLevel      String?
+  cuisinePreference  String?
+  role               UserRole             @default(USER)
+  goal               GoalType             @default(MAINTENANCE)
+  bmi                Float?
+  dailyCalories      Int?
+  waterTargetMl      Int?
+  proteinTargetG     Int?
+  carbsTargetG       Int?
+  fatTargetG         Int?
+  stepsTarget        Int?
+  subscriptionStatus SubscriptionStatus   @default(FREE)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  foodLogs           FoodLog[]
+  waterLogs          WaterLog[]
+  reminders          Reminder[]
+  payments           Payment[]
+  stepLogs           StepLog[]
+  weightLogs         WeightLog[]
+  mealPlans          UserMealPlan[]
+}
+
+model Meal {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  description   String?
+  calories      Int
+  protein       Float
+  carbs         Float
+  fat           Float
+  cuisine       String?
+  goalCategory  GoalType
+  mealType      MealType
+  prepTimeMin   Int?
+  difficulty    String?
+  photoUrl      String?
+  videoUrl      String?
+  ingredients   Json
+  recipeSteps   Json
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Exercise {
+  id           String            @id @default(cuid())
+  name         String
+  muscleGroup  String
+  difficulty   String
+  equipment    String?
+  videoUrl     String?
+  instructions Json
+  caloriesBurn Int?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  programItems ProgramExercise[]
+}
+
+model WorkoutProgram {
+  id          String            @id @default(cuid())
+  name        String
+  goal        GoalType
+  workoutType String
+  duration    Int
+  description String
+  items       ProgramExercise[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model ProgramExercise {
+  id               String         @id @default(cuid())
+  workoutProgram   WorkoutProgram @relation(fields: [workoutProgramId], references: [id], onDelete: Cascade)
+  workoutProgramId String
+  exercise         Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  exerciseId       String
+  dayLabel         String
+  sets             Int
+  reps             String
+  orderIndex       Int            @default(0)
+}
+
+model FoodLog {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  foodName  String
+  calories  Int
+  protein   Float
+  carbs     Float
+  fat       Float
+  source    String?  @default("MANUAL")
+  loggedAt  DateTime @default(now())
+}
+
+model WaterLog {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  amountMl  Int
+  loggedAt  DateTime @default(now())
+}
+
+model StepLog {
+  id             String   @id @default(cuid())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  steps          Int
+  distanceKm     Float?
+  caloriesBurned Int?
+  loggedAt       DateTime @default(now())
+}
+
+model WeightLog {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  weightKg  Float
+  loggedAt  DateTime @default(now())
+}
+
+model Reminder {
+  id        String       @id @default(cuid())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  type      ReminderType
+  title     String
+  time      String
+  frequency String
+  enabled   Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model MotivationQuote {
+  id          String           @id @default(cuid())
+  quote       String
+  author      String?
+  status      MotivationStatus @default(PUBLISHED)
+  publishDate DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model UserMealPlan {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  planDate    DateTime
+  breakfastId String?
+  lunchId     String?
+  dinnerId    String?
+  snackId     String?
+  notes       String?
+
+  @@unique([userId, planDate])
+}
+
+model Payment {
+  id                String             @id @default(cuid())
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  razorpayOrderId   String             @unique
+  razorpayPaymentId String?            @unique
+  amountPaise       Int
+  currency          String             @default("INR")
+  status            SubscriptionStatus @default(FREE)
+  planCode          String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model AppSetting {
+  id        String          @id @default(cuid())
+  category  SettingCategory
+  key       String          @unique
+  value     String          @db.LongText
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
